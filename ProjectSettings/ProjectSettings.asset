@@ -691,7 +691,7 @@ PlayerSettings:
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
   projectName: Roguelite
-  organizationId: a435a846-06a8-4c15-0000-0100002520ca
+  organizationId: junsuk-oh
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
   hmiLoadingImage: {fileID: 0}

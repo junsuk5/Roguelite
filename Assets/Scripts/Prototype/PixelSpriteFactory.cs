@@ -1,0 +1,380 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Roguelite.Prototype
+{
+    public static class PixelSpriteFactory
+    {
+        public const int PixelsPerUnit = 16;
+
+        private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+        private static Material _unlitSpriteMaterial;
+
+        public static Material UnlitSpriteMaterial
+        {
+            get
+            {
+                if (_unlitSpriteMaterial == null)
+                {
+                    Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+                    if (shader == null)
+                    {
+                        shader = Shader.Find("Sprites/Default");
+                    }
+
+                    _unlitSpriteMaterial = new Material(shader);
+                }
+
+                return _unlitSpriteMaterial;
+            }
+        }
+
+        public static Sprite GetPlayerSprite()
+        {
+            const string key = "player";
+            if (Cache.TryGetValue(key, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            string[] pattern =
+            {
+                "......oooo......",
+                ".....oCCCCo.....",
+                "....oCWWWWCo....",
+                "....oCBBBWCo....",
+                ".....oCCCCo.....",
+                "....ooSSSSoo....",
+                "...oSSDDDDSSo...",
+                "..oSSDDDDDDSSo..",
+                "..oSDDDWWDDDSO..",
+                "...oDDDDDDDDo...",
+                "...oDDDoDDDo....",
+                "....oDDo.oDDo...",
+                "....oDDo.oDDo...",
+                "....oBBo.oBBo...",
+                ".....oo...oo....",
+                "................"
+            };
+
+            var palette = new Dictionary<char, Color>
+            {
+                { 'o', new Color(0.08f, 0.09f, 0.14f, 1f) },
+                { 'C', new Color(0.18f, 0.28f, 0.45f, 1f) },
+                { 'W', new Color(0.95f, 0.97f, 1.00f, 1f) },
+                { 'B', new Color(0.25f, 0.92f, 1.00f, 1f) },
+                { 'S', new Color(0.15f, 0.78f, 0.95f, 1f) },
+                { 'D', new Color(0.16f, 0.20f, 0.30f, 1f) },
+                { 'O', new Color(1.00f, 0.80f, 0.25f, 1f) }
+            };
+
+            Sprite sprite = CreateFromPattern(pattern, palette, PixelsPerUnit);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        public static Sprite GetChaserSprite()
+        {
+            const string key = "enemy_chaser";
+            if (Cache.TryGetValue(key, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            string[] pattern =
+            {
+                "................",
+                ".....oooooo.....",
+                "...ooRRRRRRoo...",
+                "..oRRrrrrrrRRo..",
+                ".oRRrrrrrrrrRRo.",
+                ".oRrrYYrrYYrrRo.",
+                ".oRrrYKrrYKrrRo.",
+                ".oRrrrrrrrrrrRo.",
+                ".oRRrrKKKKrrRRo.",
+                "..oRRrrrrrrRRo..",
+                "..oDRRRRRRRRDoo.",
+                "..oDDooDDooDDo..",
+                "...oo..oo..oo...",
+                "................",
+                "................",
+                "................"
+            };
+
+            var palette = new Dictionary<char, Color>
+            {
+                { 'o', new Color(0.14f, 0.04f, 0.06f, 1f) },
+                { 'R', new Color(0.75f, 0.16f, 0.22f, 1f) },
+                { 'r', new Color(0.95f, 0.28f, 0.32f, 1f) },
+                { 'D', new Color(0.50f, 0.10f, 0.16f, 1f) },
+                { 'Y', new Color(1.00f, 0.92f, 0.30f, 1f) },
+                { 'K', new Color(0.12f, 0.04f, 0.06f, 1f) }
+            };
+
+            Sprite sprite = CreateFromPattern(pattern, palette, PixelsPerUnit);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        public static Sprite GetChargerSprite()
+        {
+            const string key = "enemy_charger";
+            if (Cache.TryGetValue(key, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            string[] pattern =
+            {
+                "..oo........oo..",
+                ".oMMo......oMMo.",
+                ".oMMMo....oMMMo.",
+                "..oMMoo..ooMMo..",
+                "..oPPPPPPPPPPo..",
+                ".oPPppppppppPPo.",
+                "oPPppOOppOOppPPo",
+                "oPPppOKppOKppPPo",
+                ".oPPppppppppPPo.",
+                "..oPPppWWppPPo..",
+                "...oPPPPPPPPo...",
+                "....oPPooPPo....",
+                "...oPPo..oPPo...",
+                "....oo....oo....",
+                "................",
+                "................"
+            };
+
+            var palette = new Dictionary<char, Color>
+            {
+                { 'o', new Color(0.12f, 0.04f, 0.16f, 1f) },
+                { 'M', new Color(0.95f, 0.35f, 0.78f, 1f) },
+                { 'P', new Color(0.55f, 0.14f, 0.68f, 1f) },
+                { 'p', new Color(0.75f, 0.26f, 0.85f, 1f) },
+                { 'O', new Color(1.00f, 0.60f, 0.15f, 1f) },
+                { 'K', new Color(0.10f, 0.02f, 0.10f, 1f) },
+                { 'W', new Color(1.00f, 0.95f, 0.95f, 1f) }
+            };
+
+            Sprite sprite = CreateFromPattern(pattern, palette, PixelsPerUnit);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        public static Sprite GetAutoProjectileSprite()
+        {
+            const string key = "proj_auto";
+            if (Cache.TryGetValue(key, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            string[] pattern =
+            {
+                "...CC...",
+                "..CWWC..",
+                ".CWWWWC.",
+                "CWWBBWWC",
+                "CWWBBWWC",
+                ".CWWWWC.",
+                "..CWWC..",
+                "...CC..."
+            };
+
+            var palette = new Dictionary<char, Color>
+            {
+                { 'C', new Color(0.15f, 0.82f, 1.00f, 1f) },
+                { 'W', new Color(0.92f, 0.99f, 1.00f, 1f) },
+                { 'B', new Color(0.45f, 0.95f, 1.00f, 1f) }
+            };
+
+            Sprite sprite = CreateFromPattern(pattern, palette, PixelsPerUnit);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        public static Sprite GetFinisherProjectileSprite()
+        {
+            const string key = "proj_finisher";
+            if (Cache.TryGetValue(key, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            string[] pattern =
+            {
+                "....OO....",
+                "...OYYO...",
+                "..OYYYYO..",
+                ".OYYWWYYO.",
+                "OYYWWWWYYO",
+                "OYYWWWWYYO",
+                ".OYYWWYYO.",
+                "..OYYYYO..",
+                "...OYYO...",
+                "....OO...."
+            };
+
+            var palette = new Dictionary<char, Color>
+            {
+                { 'O', new Color(1.00f, 0.45f, 0.10f, 1f) },
+                { 'Y', new Color(1.00f, 0.85f, 0.25f, 1f) },
+                { 'W', new Color(1.00f, 0.99f, 0.90f, 1f) }
+            };
+
+            Sprite sprite = CreateFromPattern(pattern, palette, PixelsPerUnit);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        public static Sprite GetExpGemSprite()
+        {
+            const string key = "exp_gem";
+            if (Cache.TryGetValue(key, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            string[] pattern =
+            {
+                "...oo...",
+                "..oGGo..",
+                ".oGLLGo.",
+                "oGLWWLGo",
+                "oGLLLLGo",
+                ".oGDDGo.",
+                "..oDDo..",
+                "...oo..."
+            };
+
+            var palette = new Dictionary<char, Color>
+            {
+                { 'o', new Color(0.04f, 0.18f, 0.12f, 1f) },
+                { 'G', new Color(0.15f, 0.85f, 0.45f, 1f) },
+                { 'L', new Color(0.45f, 1.00f, 0.65f, 1f) },
+                { 'W', new Color(0.92f, 1.00f, 0.95f, 1f) },
+                { 'D', new Color(0.08f, 0.55f, 0.30f, 1f) }
+            };
+
+            Sprite sprite = CreateFromPattern(pattern, palette, PixelsPerUnit);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        public static Sprite GetSlashArcSprite()
+        {
+            const string key = "slash_arc";
+            if (Cache.TryGetValue(key, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            const int size = 32;
+            Texture2D tex = CreatePixelTexture(size, size);
+            Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 delta = new Vector2(x, y) - center;
+                    float dist = delta.magnitude;
+                    float angle = Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
+
+                    bool inArc = dist >= 9.5f && dist <= 15.2f && Mathf.Abs(angle) <= 78f;
+                    if (!inArc)
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                        continue;
+                    }
+
+                    float edgeFactor = 1f - Mathf.Abs(angle) / 78f;
+                    if (dist >= 12.2f && dist <= 14.3f)
+                    {
+                        tex.SetPixel(x, y, new Color(1.00f, 0.98f, 0.85f, Mathf.Clamp01(0.4f + edgeFactor)));
+                    }
+                    else
+                    {
+                        tex.SetPixel(x, y, new Color(1.00f, 0.70f, 0.18f, Mathf.Clamp01(0.25f + edgeFactor * 0.75f)));
+                    }
+                }
+            }
+
+            tex.Apply();
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), PixelsPerUnit);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        public static Sprite GetGroundTileSprite()
+        {
+            const string key = "ground_tile";
+            if (Cache.TryGetValue(key, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            const int size = 32;
+            Texture2D tex = CreatePixelTexture(size, size);
+            tex.wrapMode = TextureWrapMode.Repeat;
+
+            Color baseColor = new Color(0.11f, 0.12f, 0.17f, 1f);
+            Color gridColor = new Color(0.15f, 0.17f, 0.23f, 1f);
+            Color speckColor = new Color(0.18f, 0.20f, 0.28f, 1f);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    bool isBorder = x == 0 || y == 0 || x == 16 || y == 16;
+                    bool isSpeck = (x == 5 && y == 10) || (x == 23 && y == 6) || (x == 11 && y == 25) || (x == 27 && y == 21);
+
+                    Color c = isBorder ? gridColor : (isSpeck ? speckColor : baseColor);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+
+            tex.Apply();
+            Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), PixelsPerUnit);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        private static Sprite CreateFromPattern(string[] pattern, Dictionary<char, Color> palette, int ppu)
+        {
+            int height = pattern.Length;
+            int width = pattern[0].Length;
+            Texture2D tex = CreatePixelTexture(width, height);
+
+            for (int y = 0; y < height; y++)
+            {
+                string row = pattern[height - 1 - y];
+                for (int x = 0; x < width; x++)
+                {
+                    char symbol = x < row.Length ? row[x] : '.';
+                    if (palette.TryGetValue(symbol, out Color color))
+                    {
+                        tex.SetPixel(x, y, color);
+                    }
+                    else
+                    {
+                        tex.SetPixel(x, y, Color.clear);
+                    }
+                }
+            }
+
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), ppu);
+        }
+
+        private static Texture2D CreatePixelTexture(int width, int height)
+        {
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                anisoLevel = 0
+            };
+            return tex;
+        }
+    }
+}
