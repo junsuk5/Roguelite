@@ -7,6 +7,9 @@ namespace Roguelite.Prototype
 {
     public sealed class PrototypeHUD : MonoBehaviour
     {
+        private GameManager _manager;
+        private PlayerController _player;
+
         private Font _font;
         private Image _hpFill;
         private Image _expFill;
@@ -25,27 +28,32 @@ namespace Roguelite.Prototype
         private GameObject _gameOverPanel;
         private Text _gameOverStatsText;
 
-        public void Initialize(GameManager manager)
+        public void Initialize(GameManager manager, PlayerController player = null)
         {
+            _manager = manager;
+            _player = player != null ? player : PlayerController.Instance;
             _font = ResolveFont();
             BuildCanvas();
 
-            manager.OnLevelUpOffered += ShowLevelUpPanel;
-            manager.OnGameOver += ShowGameOverPanel;
+            if (_manager != null)
+            {
+                _manager.OnLevelUpOffered += ShowLevelUpPanel;
+                _manager.OnGameOver += ShowGameOverPanel;
+            }
         }
 
         private void OnDestroy()
         {
-            if (GameManager.Instance != null)
+            if (_manager != null)
             {
-                GameManager.Instance.OnLevelUpOffered -= ShowLevelUpPanel;
-                GameManager.Instance.OnGameOver -= ShowGameOverPanel;
+                _manager.OnLevelUpOffered -= ShowLevelUpPanel;
+                _manager.OnGameOver -= ShowGameOverPanel;
             }
         }
 
         private void Update()
         {
-            GameManager gm = GameManager.Instance;
+            GameManager gm = _manager != null ? _manager : GameManager.Instance;
             if (gm == null)
             {
                 return;
@@ -78,7 +86,7 @@ namespace Roguelite.Prototype
                 _statsText.text = $"{mins:00}:{secs:00}   |   KILLS {gm.KillCount}";
             }
 
-            PlayerController player = PlayerController.Instance;
+            PlayerController player = _player != null ? _player : PlayerController.Instance;
             if (player != null)
             {
                 if (_dashFill != null)
@@ -118,7 +126,7 @@ namespace Roguelite.Prototype
             {
                 if (kb.rKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
                 {
-                    GameManager.Instance?.RestartGame();
+                    (_manager != null ? _manager : GameManager.Instance)?.RestartGame();
                 }
             }
         }
@@ -154,17 +162,17 @@ namespace Roguelite.Prototype
 
             UpgradeOption chosen = _activeOptions[index];
             _levelUpPanel.SetActive(false);
-            GameManager.Instance?.SelectUpgrade(chosen);
+            (_manager != null ? _manager : GameManager.Instance)?.SelectUpgrade(chosen);
         }
 
         private void ShowGameOverPanel()
         {
-            if (_gameOverPanel == null || GameManager.Instance == null)
+            GameManager gm = _manager != null ? _manager : GameManager.Instance;
+            if (_gameOverPanel == null || gm == null)
             {
                 return;
             }
 
-            GameManager gm = GameManager.Instance;
             int mins = Mathf.FloorToInt(gm.ElapsedTime / 60f);
             int secs = Mathf.FloorToInt(gm.ElapsedTime % 60f);
             _gameOverStatsText.text =
@@ -304,7 +312,7 @@ namespace Roguelite.Prototype
             bRect.sizeDelta = new Vector2(280f, 64f);
 
             Button restartBtn = restartGo.AddComponent<Button>();
-            restartBtn.onClick.AddListener(() => GameManager.Instance?.RestartGame());
+            restartBtn.onClick.AddListener(() => (_manager != null ? _manager : GameManager.Instance)?.RestartGame());
 
             Text btnLabel = CreateText(restartGo.transform, "Label", "RESTART [R]", 24, TextAnchor.MiddleCenter, Color.white);
             StretchFull(btnLabel.rectTransform);

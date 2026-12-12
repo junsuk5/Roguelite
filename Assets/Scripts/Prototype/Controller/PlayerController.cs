@@ -1,3 +1,4 @@
+using Roguelite.Prototype.Common;
 using Roguelite.Prototype.Domain;
 using UnityEngine;
 
@@ -11,6 +12,11 @@ namespace Roguelite.Prototype
         private IPlayerInput _input = new InputSystemPlayerInput();
 
         private SpriteRenderer _renderer;
+        private PlayerAnimatorView _animatorView;
+        private Transform _visualTransform;
+        private Transform _weaponPivot;
+        private Transform _muzzlePoint;
+        private Transform _shadowTransform;
         private Rigidbody2D _rb;
         private Vector2 _moveInput;
         private Vector2 _lastAimDir = Vector2.right;
@@ -28,6 +34,11 @@ namespace Roguelite.Prototype
         private float _hitFlashTimer;
 
         public PlayerStats Stats => _stats;
+        public PlayerAnimatorView AnimatorView => _animatorView;
+        public Transform VisualTransform => _visualTransform;
+        public Transform WeaponPivot => _weaponPivot;
+        public Transform MuzzlePoint => _muzzlePoint;
+        public Transform ShadowTransform => _shadowTransform;
         public float HitRadius => 0.42f;
         public bool IsDashing => _isDashing;
         public bool IsInvulnerable => _invulnTimer > 0f;
@@ -42,15 +53,7 @@ namespace Roguelite.Prototype
 
         public void InitializeComponents()
         {
-            _renderer = GetComponent<SpriteRenderer>();
-            if (_renderer == null)
-            {
-                _renderer = gameObject.AddComponent<SpriteRenderer>();
-            }
-
-            _renderer.sprite = PixelSpriteFactory.GetPlayerSprite();
-            _renderer.material = PixelSpriteFactory.UnlitSpriteMaterial;
-            _renderer.sortingOrder = 20;
+            EnsureCompositeChildren();
 
             _rb = GetComponent<Rigidbody2D>();
             if (_rb == null)
@@ -62,6 +65,69 @@ namespace Roguelite.Prototype
             _rb.gravityScale = 0f;
             _rb.interpolation = RigidbodyInterpolation2D.Interpolate;
             _rb.freezeRotation = true;
+        }
+
+        private void EnsureCompositeChildren()
+        {
+            _visualTransform = transform.Find("Visual");
+            if (_visualTransform == null)
+            {
+                var visualGo = new GameObject("Visual");
+                _visualTransform = visualGo.transform;
+                _visualTransform.SetParent(transform, false);
+                _visualTransform.localPosition = Vector3.zero;
+            }
+
+            _renderer = _visualTransform.GetComponent<SpriteRenderer>();
+            if (_renderer == null)
+            {
+                _renderer = _visualTransform.gameObject.AddComponent<SpriteRenderer>();
+            }
+
+            _renderer.sprite = PixelSpriteFactory.GetPlayerSprite();
+            _renderer.material = PixelSpriteFactory.UnlitSpriteMaterial;
+            _renderer.sortingOrder = 20;
+
+            _animatorView = _visualTransform.GetComponent<PlayerAnimatorView>();
+            if (_animatorView == null)
+            {
+                _animatorView = _visualTransform.gameObject.AddComponent<PlayerAnimatorView>();
+            }
+
+            _animatorView.Initialize(_renderer);
+
+            _shadowTransform = transform.Find("Shadow");
+            if (_shadowTransform == null)
+            {
+                var shadowGo = new GameObject("Shadow");
+                _shadowTransform = shadowGo.transform;
+                _shadowTransform.SetParent(transform, false);
+                _shadowTransform.localPosition = new Vector3(0f, -0.72f, 0f);
+                _shadowTransform.localScale = new Vector3(1.25f, 1.1f, 1f);
+
+                SpriteRenderer shadowSr = shadowGo.AddComponent<SpriteRenderer>();
+                shadowSr.sprite = PixelSpriteFactory.GetShadowSprite();
+                shadowSr.material = PixelSpriteFactory.UnlitSpriteMaterial;
+                shadowSr.sortingOrder = 19;
+            }
+
+            _weaponPivot = transform.Find("WeaponPivot");
+            if (_weaponPivot == null)
+            {
+                var pivotGo = new GameObject("WeaponPivot");
+                _weaponPivot = pivotGo.transform;
+                _weaponPivot.SetParent(transform, false);
+                _weaponPivot.localPosition = Vector3.zero;
+            }
+
+            _muzzlePoint = _weaponPivot.Find("MuzzlePoint");
+            if (_muzzlePoint == null)
+            {
+                var muzzleGo = new GameObject("MuzzlePoint");
+                _muzzlePoint = muzzleGo.transform;
+                _muzzlePoint.SetParent(_weaponPivot, false);
+                _muzzlePoint.localPosition = new Vector3(0.4f, 0f, 0f);
+            }
         }
 
         private void Awake()
@@ -146,7 +212,7 @@ namespace Roguelite.Prototype
             _dashBoostTimer = _stats.DashBoostWindow;
             _afterimageTimer = 0f;
 
-            PixelCameraController.Instance?.AddShake(0.08f);
+            GameEventBus.Publish(new CameraShakeRequestedEvent(0.08f));
         }
 
         private void UpdateTimers()
@@ -186,17 +252,9 @@ namespace Roguelite.Prototype
 
         private void SpawnAfterimage()
         {
-            var ghost = new GameObject("DashAfterimage");
-            ghost.transform.position = transform.position;
-
-            SpriteRenderer sr = ghost.AddComponent<SpriteRenderer>();
-            sr.sprite = _renderer != null ? _renderer.sprite : PixelSpriteFactory.GetPlayerSprite();
-            sr.material = PixelSpriteFactory.UnlitSpriteMaterial;
-            sr.flipX = _renderer != null && _renderer.flipX;
-            sr.sortingOrder = 18;
-            sr.color = new Color(0.30f, 0.90f, 1.00f, 0.65f);
-
-            ghost.AddComponent<AfterimageFade>();
+            Sprite sprite = _renderer != null ? _renderer.sprite : PixelSpriteFactory.GetPlayerSprite();
+            bool flipX = _renderer != null && _renderer.flipX;
+            PlayerAfterimage.Spawn(transform.position, sprite, flipX);
         }
 
         private void HandleAutoAttack()
@@ -227,11 +285,14 @@ namespace Roguelite.Prototype
             }
 
             Vector2 dir = ResolveFinisherDirection(aimAtMouse);
+            OrientWeaponPivot(dir);
+            _animatorView?.TriggerAttack(boosted ? 0.28f : 0.22f, dir.x);
             int damage = boosted ? Mathf.RoundToInt(_stats.FinisherDamage * 1.45f) : _stats.FinisherDamage;
             float slashRadius = boosted ? _stats.FinisherSlashRadius * 1.25f : _stats.FinisherSlashRadius;
             int fanCount = boosted ? Mathf.Max(3, _stats.ProjectileCount + 2) : Mathf.Max(3, _stats.ProjectileCount + 1);
 
-            SlashEffect.Spawn(transform.position + (Vector3)(dir * 0.4f), dir, slashRadius, damage, 10.5f);
+            Vector3 spawnOrigin = _muzzlePoint != null ? _muzzlePoint.position : transform.position + (Vector3)(dir * 0.4f);
+            SlashEffect.Spawn(spawnOrigin, dir, slashRadius, damage, 10.5f);
             FireSpread(dir, fanCount, 16f, _stats.ProjectileSpeed * 1.25f, Mathf.RoundToInt(damage * 0.65f), 6.5f, true, boosted ? 2 : 1);
 
             if (boosted)
@@ -323,39 +384,31 @@ namespace Roguelite.Prototype
             _hitFlashTimer = 0.16f;
             transform.position += (Vector3)(hitDir.normalized * 0.25f);
 
-            PixelCameraController.Instance?.AddShake(0.28f);
+            GameEventBus.Publish(new CameraShakeRequestedEvent(0.28f));
             GameManager.Instance.DamagePlayer(amount);
         }
 
         private void UpdateSpriteState()
         {
-            if (_renderer == null)
+            OrientWeaponPivot(_lastAimDir);
+            _animatorView?.Tick(
+                _moveInput,
+                _isDashing,
+                _hitFlashTimer > 0f,
+                _dashBoostTimer > 0f,
+                _invulnTimer > 0f,
+                Time.deltaTime);
+        }
+
+        private void OrientWeaponPivot(Vector2 aimDir)
+        {
+            if (_weaponPivot == null || aimDir.sqrMagnitude <= 0.0001f)
             {
                 return;
             }
 
-            if (Mathf.Abs(_moveInput.x) > 0.05f)
-            {
-                _renderer.flipX = _moveInput.x < 0f;
-            }
-
-            if (_hitFlashTimer > 0f)
-            {
-                _renderer.color = new Color(1f, 0.25f, 0.25f, 1f);
-            }
-            else if (_dashBoostTimer > 0f)
-            {
-                float glow = 0.7f + Mathf.PingPong(Time.time * 10f, 0.3f);
-                _renderer.color = new Color(1f, 0.92f * glow + 0.2f, 0.55f, 1f);
-            }
-            else if (_invulnTimer > 0f)
-            {
-                _renderer.color = new Color(0.75f, 0.95f, 1f, 0.65f);
-            }
-            else
-            {
-                _renderer.color = Color.white;
-            }
+            float angle = Mathf.Atan2(aimDir.y, aimDir.x) * Mathf.Rad2Deg;
+            _weaponPivot.rotation = Quaternion.Euler(0f, 0f, angle);
         }
 
         // Upgrade hooks
@@ -382,36 +435,6 @@ namespace Roguelite.Prototype
         public void UpgradeMoveSpeed(float bonus)
         {
             _stats.UpgradeMoveSpeed(bonus);
-        }
-
-        private sealed class AfterimageFade : MonoBehaviour
-        {
-            private SpriteRenderer _sr;
-            private float _elapsed;
-            private const float Duration = 0.22f;
-
-            private void Awake()
-            {
-                _sr = GetComponent<SpriteRenderer>();
-            }
-
-            private void Update()
-            {
-                _elapsed += Time.deltaTime;
-                float t = _elapsed / Duration;
-                if (t >= 1f)
-                {
-                    Destroy(gameObject);
-                    return;
-                }
-
-                if (_sr != null)
-                {
-                    Color c = _sr.color;
-                    c.a = Mathf.Lerp(0.65f, 0f, t);
-                    _sr.color = c;
-                }
-            }
         }
     }
 }

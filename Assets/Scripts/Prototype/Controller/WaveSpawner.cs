@@ -11,6 +11,14 @@ namespace Roguelite.Prototype
 
         private float _spawnTimer;
 
+        public void Configure(float baseInterval, float minInterval, int maxEnemies)
+        {
+            baseSpawnInterval = baseInterval;
+            minSpawnInterval = minInterval;
+            maxActiveEnemies = maxEnemies;
+            _spawnTimer = 0f;
+        }
+
         private void Start()
         {
             // Spawn a small opening wave so action begins immediately

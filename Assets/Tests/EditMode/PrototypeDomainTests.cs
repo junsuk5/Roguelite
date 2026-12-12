@@ -111,5 +111,65 @@ namespace Roguelite.Prototype.Tests.EditMode
             Assert.AreEqual(2, WaveFormula.ComputeBatchCount(60f));
             Assert.Greater(WaveFormula.ComputeDifficultyScale(60f), 1f);
         }
+
+        [Test]
+        public void UpgradeEffects_Strategy_ApplyExpectedChangesWithoutSwitch()
+        {
+            var stats = new PlayerStats();
+            var progression = new ProgressionModel(initialMaxHp: 100);
+            progression.ApplyDamage(40); // HP = 60
+
+            int initialProjectiles = stats.ProjectileCount;
+            float initialInterval = stats.AutoFireInterval;
+            float initialDashCooldown = stats.DashCooldown;
+            float initialMoveSpeed = stats.MoveSpeed;
+            int initialFinisherDamage = stats.FinisherDamage;
+
+            new ExtraProjectileUpgradeEffect(2).Apply(stats, progression);
+            new AttackSpeedUpgradeEffect(0.8f).Apply(stats, progression);
+            new DashCooldownUpgradeEffect(0.75f).Apply(stats, progression);
+            new MoveSpeedUpgradeEffect(1.25f).Apply(stats, progression);
+            new FinisherPowerUpgradeEffect(10, 0.25f).Apply(stats, progression);
+            new MaxHpHealUpgradeEffect(20, 30).Apply(stats, progression);
+
+            Assert.AreEqual(initialProjectiles + 2, stats.ProjectileCount);
+            Assert.AreEqual(initialInterval * 0.8f, stats.AutoFireInterval, 0.0001f);
+            Assert.AreEqual(initialDashCooldown * 0.75f, stats.DashCooldown, 0.0001f);
+            Assert.AreEqual(initialMoveSpeed + 1.25f, stats.MoveSpeed, 0.0001f);
+            Assert.AreEqual(initialFinisherDamage + 10, stats.FinisherDamage);
+            Assert.AreEqual(120, progression.MaxHp);
+            Assert.AreEqual(90, progression.CurrentHp);
+        }
+
+        [Test]
+        public void EnemyConfig_Create_ReturnsDistinctScaledConfigs()
+        {
+            EnemyConfig chaser = EnemyConfig.Create(EnemyKind.Chaser, 1.5f);
+            EnemyConfig charger = EnemyConfig.Create(EnemyKind.Charger, 1.5f);
+
+            Assert.Greater(charger.MaxHp, chaser.MaxHp);
+            Assert.Greater(charger.ExpValue, chaser.ExpValue);
+            Assert.Greater(chaser.MoveSpeed, 2.55f);
+        }
+
+        [Test]
+        public void ProgressionModel_AddExperience_ZeroOrNegativeIsIgnored()
+        {
+            var model = new ProgressionModel(initialMaxHp: 100, initialExpToNextLevel: 40);
+
+            Assert.IsFalse(model.AddExperience(0));
+            Assert.IsFalse(model.AddExperience(-25));
+            Assert.AreEqual(0, model.CurrentExp);
+            Assert.AreEqual(1, model.Level);
+        }
+
+        [Test]
+        public void UpgradeSystem_RollChoices_ExceedingPoolSizeReturnsFullUniquePool()
+        {
+            List<UpgradeOption> choices = UpgradeSystem.RollChoices(99, new Random(777));
+
+            Assert.AreEqual(6, choices.Count);
+            Assert.AreEqual(6, choices.Select(o => o.Type).Distinct().Count());
+        }
     }
 }

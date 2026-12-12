@@ -1,14 +1,10 @@
 using System.Collections.Generic;
+using Roguelite.Prototype.Common;
+using Roguelite.Prototype.Domain;
 using UnityEngine;
 
 namespace Roguelite.Prototype
 {
-    public enum EnemyKind
-    {
-        Chaser,
-        Charger
-    }
-
     public sealed class EnemyController : MonoBehaviour
     {
         public static readonly List<EnemyController> ActiveEnemies = new List<EnemyController>();
@@ -33,6 +29,7 @@ namespace Roguelite.Prototype
         private Vector2 _chargeDir;
 
         public float HitRadius => _hitRadius;
+        public int CurrentHp => _currentHp;
 
         public static EnemyController Spawn(EnemyKind kind, Vector3 position, float difficultyScale)
         {
@@ -68,22 +65,12 @@ namespace Roguelite.Prototype
         private void Initialize(EnemyKind kind, float difficultyScale)
         {
             _kind = kind;
-            if (kind == EnemyKind.Chaser)
-            {
-                _maxHp = Mathf.RoundToInt(24f * difficultyScale);
-                _moveSpeed = 2.55f + Mathf.Min(1.2f, (difficultyScale - 1f) * 0.45f);
-                _contactDamage = 10;
-                _expValue = 12;
-                _hitRadius = 0.46f;
-            }
-            else
-            {
-                _maxHp = Mathf.RoundToInt(34f * difficultyScale);
-                _moveSpeed = 2.95f + Mathf.Min(1.3f, (difficultyScale - 1f) * 0.5f);
-                _contactDamage = 15;
-                _expValue = 22;
-                _hitRadius = 0.48f;
-            }
+            EnemyConfig config = EnemyConfig.Create(kind, difficultyScale);
+            _maxHp = config.MaxHp;
+            _moveSpeed = config.MoveSpeed;
+            _contactDamage = config.ContactDamage;
+            _expValue = config.ExpValue;
+            _hitRadius = config.HitRadius;
 
             _currentHp = _maxHp;
             _baseColor = Color.white;
@@ -109,7 +96,7 @@ namespace Roguelite.Prototype
 
             if (isCritical)
             {
-                GameManager.Instance?.TriggerHitstop(0.03f);
+                GameEventBus.Publish(new HitstopRequestedEvent(0.03f));
             }
 
             if (_currentHp <= 0)
@@ -121,7 +108,7 @@ namespace Roguelite.Prototype
         private void Die()
         {
             ExpGem.Spawn(transform.position, _expValue);
-            GameManager.Instance?.NotifyEnemyKilled();
+            GameEventBus.Publish(new EnemyKilledEvent());
             Destroy(gameObject);
         }
 

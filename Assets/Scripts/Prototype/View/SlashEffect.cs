@@ -1,3 +1,5 @@
+using Roguelite.Prototype.Common;
+using Roguelite.Prototype.Domain;
 using UnityEngine;
 
 namespace Roguelite.Prototype
@@ -60,12 +62,12 @@ namespace Roguelite.Prototype
 
             if (hitCount > 0)
             {
-                GameManager.Instance?.TriggerHitstop(0.045f);
-                PixelCameraController.Instance?.AddShake(0.24f);
+                GameEventBus.Publish(new HitstopRequestedEvent(0.045f));
+                GameEventBus.Publish(new CameraShakeRequestedEvent(0.24f));
             }
             else
             {
-                PixelCameraController.Instance?.AddShake(0.10f);
+                GameEventBus.Publish(new CameraShakeRequestedEvent(0.10f));
             }
         }
 

@@ -1,3 +1,5 @@
+using Roguelite.Prototype.Common;
+using Roguelite.Prototype.Domain;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -36,6 +38,21 @@ namespace Roguelite.Prototype
             _camera = GetComponent<Camera>();
             _basePosition = transform.position;
             ApplyPixelPerfectSettings();
+        }
+
+        private void OnEnable()
+        {
+            GameEventBus.Subscribe<CameraShakeRequestedEvent>(HandleCameraShakeRequested);
+        }
+
+        private void OnDisable()
+        {
+            GameEventBus.Unsubscribe<CameraShakeRequestedEvent>(HandleCameraShakeRequested);
+        }
+
+        private void HandleCameraShakeRequested(CameraShakeRequestedEvent evt)
+        {
+            AddShake(evt.Intensity);
         }
 
         private void OnDestroy()

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Roguelite.Prototype.Common;
 using Roguelite.Prototype.Domain;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -36,6 +37,20 @@ namespace Roguelite.Prototype
             Time.fixedDeltaTime = 1f / 60f;
         }
 
+        private void OnEnable()
+        {
+            GameEventBus.Subscribe<EnemyKilledEvent>(HandleEnemyKilled);
+            GameEventBus.Subscribe<ExpCollectedEvent>(HandleExpCollected);
+            GameEventBus.Subscribe<HitstopRequestedEvent>(HandleHitstopRequested);
+        }
+
+        private void OnDisable()
+        {
+            GameEventBus.Unsubscribe<EnemyKilledEvent>(HandleEnemyKilled);
+            GameEventBus.Unsubscribe<ExpCollectedEvent>(HandleExpCollected);
+            GameEventBus.Unsubscribe<HitstopRequestedEvent>(HandleHitstopRequested);
+        }
+
         private void OnDestroy()
         {
             if (Instance == this)
@@ -44,6 +59,21 @@ namespace Roguelite.Prototype
             }
 
             Time.timeScale = 1f;
+        }
+
+        private void HandleEnemyKilled(EnemyKilledEvent _)
+        {
+            NotifyEnemyKilled();
+        }
+
+        private void HandleExpCollected(ExpCollectedEvent evt)
+        {
+            AddExperience(evt.Amount);
+        }
+
+        private void HandleHitstopRequested(HitstopRequestedEvent evt)
+        {
+            TriggerHitstop(evt.Duration);
         }
 
         private void Update()
@@ -105,30 +135,7 @@ namespace Roguelite.Prototype
         public void SelectUpgrade(UpgradeOption option)
         {
             PlayerController player = PlayerController.Instance;
-            if (player != null)
-            {
-                switch (option.Type)
-                {
-                    case UpgradeType.AttackSpeed:
-                        player.UpgradeFireRate(0.78f);
-                        break;
-                    case UpgradeType.ExtraProjectile:
-                        player.AddProjectileCount(1);
-                        break;
-                    case UpgradeType.DashCooldown:
-                        player.UpgradeDashCooldown(0.75f);
-                        break;
-                    case UpgradeType.StylishFinisherPower:
-                        player.UpgradeFinisherPower(14, 0.35f);
-                        break;
-                    case UpgradeType.MoveSpeed:
-                        player.UpgradeMoveSpeed(0.75f);
-                        break;
-                    case UpgradeType.MaxHpHeal:
-                        _progression.IncreaseMaxHpAndHeal(20, 35);
-                        break;
-                }
-            }
+            option.Apply(player?.Stats, _progression);
 
             IsLevelUpPaused = false;
             Time.timeScale = 1f;
@@ -148,6 +155,7 @@ namespace Roguelite.Prototype
         {
             Time.timeScale = 1f;
             EnemyController.ActiveEnemies.Clear();
+            PoolRegistry.ClearAll();
             Scene active = SceneManager.GetActiveScene();
             SceneManager.LoadScene(active.buildIndex);
         }

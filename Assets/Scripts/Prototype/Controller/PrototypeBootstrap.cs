@@ -33,7 +33,7 @@ namespace Roguelite.Prototype
 
             var hudGo = new GameObject("PrototypeHUD");
             PrototypeHUD hud = hudGo.AddComponent<PrototypeHUD>();
-            hud.Initialize(gm);
+            hud.Initialize(gm, player);
         }
 
         private void LateUpdate()

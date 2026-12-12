@@ -1,10 +1,17 @@
 using System.Collections.Generic;
+using Roguelite.Prototype.Common;
 using UnityEngine;
 
 namespace Roguelite.Prototype
 {
-    public sealed class Projectile : MonoBehaviour
+    public sealed class Projectile : MonoBehaviour, IPoolable
     {
+        private static readonly ComponentPool<Projectile> Pool = new ComponentPool<Projectile>(
+            CreatePooledInstance,
+            defaultCapacity: 32,
+            maxSize: 256);
+
+        private SpriteRenderer _renderer;
         private Vector2 _direction;
         private float _speed;
         private int _damage;
@@ -15,7 +22,7 @@ namespace Roguelite.Prototype
         private bool _isFinisher;
         private readonly HashSet<EnemyController> _hitEnemies = new HashSet<EnemyController>();
 
-        public static void Spawn(
+        public static Projectile Spawn(
             Vector3 position,
             Vector2 direction,
             float speed,
@@ -24,17 +31,14 @@ namespace Roguelite.Prototype
             bool isFinisher,
             int pierce = 0)
         {
-            var go = new GameObject(isFinisher ? "FinisherProjectile" : "AutoProjectile");
-            go.transform.position = position;
+            Projectile proj = Pool.Get();
+            proj.gameObject.name = isFinisher ? "FinisherProjectile" : "AutoProjectile";
+            proj.transform.position = position;
 
-            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = isFinisher
+            proj._renderer.sprite = isFinisher
                 ? PixelSpriteFactory.GetFinisherProjectileSprite()
                 : PixelSpriteFactory.GetAutoProjectileSprite();
-            sr.material = PixelSpriteFactory.UnlitSpriteMaterial;
-            sr.sortingOrder = 15;
 
-            var proj = go.AddComponent<Projectile>();
             proj._direction = direction.normalized;
             proj._speed = speed;
             proj._damage = damage;
@@ -45,7 +49,30 @@ namespace Roguelite.Prototype
             proj._isFinisher = isFinisher;
 
             float angle = Mathf.Atan2(proj._direction.y, proj._direction.x) * Mathf.Rad2Deg;
-            go.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            proj.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            return proj;
+        }
+
+        private static Projectile CreatePooledInstance()
+        {
+            var go = new GameObject("Projectile");
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.material = PixelSpriteFactory.UnlitSpriteMaterial;
+            sr.sortingOrder = 15;
+
+            Projectile proj = go.AddComponent<Projectile>();
+            proj._renderer = sr;
+            return proj;
+        }
+
+        public void OnSpawned()
+        {
+            _hitEnemies.Clear();
+        }
+
+        public void OnDespawned()
+        {
+            _hitEnemies.Clear();
         }
 
         private void Update()
@@ -53,7 +80,7 @@ namespace Roguelite.Prototype
             _lifetime -= Time.deltaTime;
             if (_lifetime <= 0f)
             {
-                Destroy(gameObject);
+                Pool.Release(this);
                 return;
             }
 
@@ -81,7 +108,7 @@ namespace Roguelite.Prototype
                     }
                     else
                     {
-                        Destroy(gameObject);
+                        Pool.Release(this);
                         return;
                     }
                 }

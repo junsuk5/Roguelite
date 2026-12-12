@@ -37,6 +37,13 @@ namespace Roguelite.Prototype
                 return cached;
             }
 
+            Sprite resourceSprite = Resources.Load<Sprite>("Sprites/Player_Chibi");
+            if (resourceSprite != null)
+            {
+                Cache[key] = resourceSprite;
+                return resourceSprite;
+            }
+
             string[] pattern =
             {
                 "......oooo......",
@@ -71,6 +78,34 @@ namespace Roguelite.Prototype
             Sprite sprite = CreateFromPattern(pattern, palette, PixelsPerUnit);
             Cache[key] = sprite;
             return sprite;
+        }
+
+        public static Sprite GetPlayerWalkSprite()
+        {
+            return LoadPlayerPoseOrFallback("player_walk", "Sprites/Player_Chibi_Walk");
+        }
+
+        public static Sprite GetPlayerDashSprite()
+        {
+            return LoadPlayerPoseOrFallback("player_dash", "Sprites/Player_Chibi_Dash");
+        }
+
+        public static Sprite GetPlayerAttackSprite()
+        {
+            return LoadPlayerPoseOrFallback("player_attack", "Sprites/Player_Chibi_Attack");
+        }
+
+        private static Sprite LoadPlayerPoseOrFallback(string cacheKey, string resourcePath)
+        {
+            if (Cache.TryGetValue(cacheKey, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            Sprite loaded = Resources.Load<Sprite>(resourcePath);
+            Sprite resolved = loaded != null ? loaded : GetPlayerSprite();
+            Cache[cacheKey] = resolved;
+            return resolved;
         }
 
         public static Sprite GetChaserSprite()
@@ -301,6 +336,35 @@ namespace Roguelite.Prototype
 
             tex.Apply();
             Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), PixelsPerUnit);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        public static Sprite GetShadowSprite()
+        {
+            const string key = "pixel_shadow";
+            if (Cache.TryGetValue(key, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            string[] pattern =
+            {
+                "...ssssss...",
+                ".ssSSSSSSss.",
+                "sSSSSSSSSSSs",
+                "sSSSSSSSSSSs",
+                ".ssSSSSSSss.",
+                "...ssssss..."
+            };
+
+            var palette = new Dictionary<char, Color>
+            {
+                { 's', new Color(0f, 0f, 0f, 0.22f) },
+                { 'S', new Color(0f, 0f, 0f, 0.42f) }
+            };
+
+            Sprite sprite = CreateFromPattern(pattern, palette, PixelsPerUnit);
             Cache[key] = sprite;
             return sprite;
         }

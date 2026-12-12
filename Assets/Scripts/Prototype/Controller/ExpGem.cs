@@ -1,9 +1,16 @@
+using Roguelite.Prototype.Common;
+using Roguelite.Prototype.Domain;
 using UnityEngine;
 
 namespace Roguelite.Prototype
 {
-    public sealed class ExpGem : MonoBehaviour
+    public sealed class ExpGem : MonoBehaviour, IPoolable
     {
+        private static readonly ComponentPool<ExpGem> Pool = new ComponentPool<ExpGem>(
+            CreatePooledInstance,
+            defaultCapacity: 32,
+            maxSize: 256);
+
         private int _expValue;
         private float _magnetRadius = 3.2f;
         private float _collectRadius = 0.55f;
@@ -11,19 +18,36 @@ namespace Roguelite.Prototype
         private float _bobSeed;
         private Transform _playerTransform;
 
-        public static void Spawn(Vector3 position, int expValue)
+        public static ExpGem Spawn(Vector3 position, int expValue)
+        {
+            ExpGem gem = Pool.Get();
+            gem.transform.position = position;
+            gem._expValue = expValue;
+            gem._bobSeed = Random.Range(0f, Mathf.PI * 2f);
+            return gem;
+        }
+
+        private static ExpGem CreatePooledInstance()
         {
             var go = new GameObject("ExpGem");
-            go.transform.position = position;
-
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = PixelSpriteFactory.GetExpGemSprite();
             sr.material = PixelSpriteFactory.UnlitSpriteMaterial;
             sr.sortingOrder = 5;
 
-            var gem = go.AddComponent<ExpGem>();
-            gem._expValue = expValue;
-            gem._bobSeed = Random.Range(0f, Mathf.PI * 2f);
+            return go.AddComponent<ExpGem>();
+        }
+
+        public void OnSpawned()
+        {
+            transform.localScale = Vector3.one;
+            _playerTransform = null;
+        }
+
+        public void OnDespawned()
+        {
+            _expValue = 0;
+            _playerTransform = null;
         }
 
         private void Update()
@@ -48,8 +72,8 @@ namespace Roguelite.Prototype
 
             if (distSqr <= _collectRadius * _collectRadius)
             {
-                GameManager.Instance.AddExperience(_expValue);
-                Destroy(gameObject);
+                GameEventBus.Publish(new ExpCollectedEvent(_expValue));
+                Pool.Release(this);
                 return;
             }
 
