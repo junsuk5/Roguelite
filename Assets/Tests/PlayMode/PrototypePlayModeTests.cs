@@ -418,5 +418,205 @@ namespace Roguelite.Prototype.Tests.PlayMode
             yield return null;
             Assert.AreEqual(PlayerAnimState.Attack, player.AnimatorView.CurrentState);
         }
+
+        // ---- 캐릭터 공격 ----
+
+        [UnityTest]
+        public IEnumerator AutoAttack_HitsNearestEnemyFirst()
+        {
+            CreateGameManager();
+            PlayerController player = CreatePlayer(new FakePlayerInput());
+            EnemyController near = SpawnChaser(new Vector3(4f, 0f, 0f));
+            EnemyController far = SpawnChaser(new Vector3(0f, 8f, 0f));
+            int fullHp = near.CurrentHp;
+
+            yield return WaitUntil(() => near.CurrentHp < fullHp);
+
+            Assert.AreEqual(fullHp - player.Stats.AutoDamage, near.CurrentHp);
+            Assert.AreEqual(fullHp, far.CurrentHp);
+        }
+
+        [Test]
+        public void Finisher_DoesNotHitEnemyBehind()
+        {
+            CreateGameManager();
+            PlayerController player = CreatePlayer(new FakePlayerInput());
+            EnemyController front = SpawnChaser(new Vector3(1.8f, 0f, 0f), 10f);
+            EnemyController behind = SpawnChaser(new Vector3(-2.4f, 0f, 0f), 10f);
+            int fullHp = front.CurrentHp;
+
+            player.TryTriggerStylishFinisher(false);
+
+            Assert.AreEqual(fullHp - player.Stats.FinisherDamage, front.CurrentHp);
+            Assert.AreEqual(fullHp, behind.CurrentHp);
+        }
+
+        [Test]
+        public void Finisher_DuringCooldown_DoesNothing()
+        {
+            CreateGameManager();
+            PlayerController player = CreatePlayer(new FakePlayerInput());
+            EnemyController enemy = SpawnChaser(new Vector3(2f, 0f, 0f), 10f);
+            player.TryTriggerStylishFinisher(false);
+            int hpAfterFirst = enemy.CurrentHp;
+
+            player.TryTriggerStylishFinisher(false);
+
+            Assert.AreEqual(hpAfterFirst, enemy.CurrentHp);
+        }
+
+        // ---- 데미지 ----
+
+        [UnityTest]
+        public IEnumerator EnemyContact_DamagesPlayer(
+            [Values(EnemyKind.Chaser, EnemyKind.Charger)] EnemyKind kind)
+        {
+            GameManager gm = CreateGameManager();
+            PlayerController player = CreatePlayer(new FakePlayerInput());
+            player.enabled = false; // 자동 공격이 적을 먼저 처치하지 않게 한다
+            int expected = EnemyConfig.Create(kind, 1f).ContactDamage;
+
+            EnemyController.Spawn(kind, new Vector3(0.5f, 0f, 0f), 1f);
+            yield return WaitUntil(() => gm.CurrentHp < gm.MaxHp);
+
+            Assert.AreEqual(gm.MaxHp - expected, gm.CurrentHp);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerTakeDamage_AfterInvulnerabilityExpires_AppliesAgain()
+        {
+            GameManager gm = CreateGameManager();
+            PlayerController player = CreatePlayer(new FakePlayerInput());
+            player.TryTakeDamage(10, Vector2.left);
+
+            yield return WaitUntil(() => !player.IsInvulnerable);
+            player.TryTakeDamage(10, Vector2.left);
+
+            Assert.AreEqual(80, gm.CurrentHp);
+        }
+
+        // ---- 아이템(경험치 젬) 획득 ----
+
+        [UnityTest]
+        public IEnumerator ExpGem_OutOfMagnetRange_StaysUncollected()
+        {
+            GameManager gm = CreateGameManager();
+            CreatePlayer(new FakePlayerInput());
+            ExpGem gem = ExpGem.Spawn(new Vector3(6f, 0f, 0f), 12);
+
+            yield return new WaitForSeconds(0.3f);
+
+            Assert.IsTrue(gem.gameObject.activeSelf);
+            Assert.AreEqual(6f, gem.transform.position.x, 0.001f);
+            Assert.AreEqual(0, gm.CurrentExp);
+        }
+
+        [UnityTest]
+        public IEnumerator ExpGem_InMagnetRange_IsPulledAndCollected()
+        {
+            GameManager gm = CreateGameManager();
+            CreatePlayer(new FakePlayerInput());
+            ExpGem gem = ExpGem.Spawn(new Vector3(2.5f, 0f, 0f), 12);
+            Assert.AreEqual(0, gm.CurrentExp);
+
+            yield return WaitUntil(() => !gem.gameObject.activeSelf);
+
+            Assert.AreEqual(12, gm.CurrentExp);
+        }
+
+        [UnityTest]
+        public IEnumerator ExpGem_FillingExpBar_LevelsUpAndPauses()
+        {
+            GameManager gm = CreateGameManager();
+            CreatePlayer(new FakePlayerInput());
+            gm.AddExperience(gm.ExpToNextLevel - 1);
+            Assert.AreEqual(1, gm.Level);
+
+            ExpGem.Spawn(Vector3.zero, 1);
+            yield return WaitUntil(() => gm.IsLevelUpPaused);
+
+            Assert.AreEqual(2, gm.Level);
+            Assert.AreEqual(0f, Time.timeScale);
+        }
+
+        // ---- 업그레이드 전후 비교 ----
+
+        [Test]
+        public void BladeSurge_IncreasesFinisherDamageDealt()
+        {
+            GameManager gm = CreateGameManager();
+            PlayerController player = CreatePlayer(new FakePlayerInput());
+            EnemyController first = SpawnChaser(new Vector3(2f, 0f, 0f), 10f);
+            int fullHp = first.CurrentHp;
+            player.TryTriggerStylishFinisher(false);
+            int dealtBefore = fullHp - first.CurrentHp;
+
+            // 쿨다운 없이 비교하도록 새 플레이어와 새 적을 만든다
+            Object.DestroyImmediate(first.gameObject);
+            Object.DestroyImmediate(player.gameObject);
+            PlayerController upgraded = CreatePlayer(new FakePlayerInput());
+            EnemyController second = SpawnChaser(new Vector3(2f, 0f, 0f), 10f);
+            Select(gm, UpgradeType.StylishFinisherPower);
+            upgraded.TryTriggerStylishFinisher(false);
+
+            Assert.AreEqual(dealtBefore + 14, fullHp - second.CurrentHp);
+        }
+
+        [UnityTest]
+        public IEnumerator MultiShot_FiresOneMoreProjectile()
+        {
+            GameManager gm = CreateGameManager();
+            CreatePlayer(new FakePlayerInput());
+            Assert.AreEqual(0, ActiveProjectiles(), "이전 테스트의 발사체가 남아 있다");
+            SpawnChaser(new Vector3(9f, 0f, 0f), 10f);
+            yield return WaitUntil(() => ActiveProjectiles() > 0);
+            Assert.AreEqual(1, ActiveProjectiles());
+
+            Select(gm, UpgradeType.ExtraProjectile);
+            yield return WaitUntil(() => ActiveProjectiles() == 0);
+            yield return WaitUntil(() => ActiveProjectiles() > 0);
+
+            Assert.AreEqual(2, ActiveProjectiles());
+        }
+
+        [UnityTest]
+        public IEnumerator WindWalker_MakesPlayerMoveFaster()
+        {
+            GameManager gm = CreateGameManager();
+            PlayerController player = CreatePlayer(new FakePlayerInput { Move = Vector2.right });
+            var body = player.GetComponent<Rigidbody2D>();
+            yield return WaitUntil(() => body.linearVelocity.x > 0f);
+            float before = body.linearVelocity.x;
+
+            Select(gm, UpgradeType.MoveSpeed);
+            yield return WaitUntil(() => body.linearVelocity.x > before);
+
+            Assert.AreEqual(before + 0.75f, body.linearVelocity.x, 0.001f);
+        }
+
+        private static EnemyController SpawnChaser(Vector3 position, float difficulty = 1f)
+        {
+            return EnemyController.Spawn(EnemyKind.Chaser, position, difficulty);
+        }
+
+        private static void Select(GameManager gm, UpgradeType type)
+        {
+            gm.SelectUpgrade(new UpgradeOption(type, type.ToString(), string.Empty));
+        }
+
+        private static int ActiveProjectiles()
+        {
+            return Object.FindObjectsByType<Projectile>().Length;
+        }
+
+        private static IEnumerator WaitUntil(System.Func<bool> condition, float timeoutSeconds = 3f)
+        {
+            float deadline = Time.realtimeSinceStartup + timeoutSeconds;
+            while (!condition())
+            {
+                Assert.Less(Time.realtimeSinceStartup, deadline, "조건을 기다리다 시간 초과");
+                yield return null;
+            }
+        }
     }
 }
