@@ -57,7 +57,7 @@ unity config proxy --unset
 4. Persisted `proxy.json` (`unity config proxy <url>`)
 5. System proxy settings (where supported)
 
-Kerberos/SPNEGO-authenticated proxies are supported: with no credentials in the URL, the CLI authenticates with your OS identity. `--proxy-disable` short-circuits all of the above for the current invocation, which is the recommended way to diagnose a misconfigured proxy without clearing it.
+Kerberos/SPNEGO (`Negotiate`) proxies are supported: with no credentials in the URL, the CLI authenticates with your OS identity. On Windows that includes proxies that offer only `NTLM`. The CLI doesn't support `Digest` proxy authentication, or `NTLM` on macOS and Linux: a proxy that offers only those fails with an error naming the methods it offered and the ones the CLI supports. `--proxy-disable` short-circuits all of the above for the current invocation, which is the recommended way to diagnose a misconfigured proxy without clearing it.
 
 **Proxy credentials.** Credentials embedded in a proxy URL end up in the process arguments whenever the URL is passed on the command line (`--proxy <url>`, `unity config proxy <url>`), so other users on the same host can read them in the process list, and CI runners that echo commands write them into their logs. Leave them out of the URL when the proxy accepts your OS identity. When it needs a user name and password, set the URL through `UNITY_PROXY` rather than `--proxy`: the environment isn't part of the process arguments. The CLI doesn't read proxy credentials from the OS keyring yet. `unity diagnose proxy` reports whether a keyring entry exists for the proxy host, but requests don't use it.
 
@@ -146,6 +146,7 @@ Recognized keys, and what they back onto:
 | `accelerator` | `unity config accelerator <endpoint>` | Normalized to `host:port` on write. |
 | `update-check` | `unity config update-check on\|off` | Value is `on`/`off`. |
 | `proxyRequestLogging` | `unity --log-proxy`'s persisted setting | Strict boolean `true`/`false`; the third tier of `--log-proxy`'s precedence (flag, then `UNITY_LOG_PROXY`, then this setting). |
+| `downloadCache` | `UNITY_DOWNLOAD_CACHE`'s persisted setting | Folder for the CLI's install downloads, stored as an absolute path (a relative value is taken from the current folder). The variable wins over it. Set, installs lock each payload, verify its checksum before reuse, and keep it after installing, so CI runners can share the folder. The Hub's own download location is unaffected. |
 
 An unknown key, a read-only key (none exist yet — the mechanism exists for a future resolved-only value), or an invalid value for a writable key is rejected with exit **2** and a message pointing at `unity config`. `--format json` returns `{key, value}` for `get`/`set`, `{key, cleared}` for `unset`, and `{entries: [{key, value, writable}, …]}` for `list`.
 
