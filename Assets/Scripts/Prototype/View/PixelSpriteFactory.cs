@@ -369,9 +369,14 @@ namespace Roguelite.Prototype
             return sprite;
         }
 
-        public static Sprite GetGroundTileSprite()
+        public const int GroundTileVariantCount = 4;
+
+        /// <summary>
+        /// 초원 바닥 타일. variant: 0 = 잔디, 1 = 풀 덤불, 2 = 꽃, 3 = 자갈
+        /// </summary>
+        public static Sprite GetGroundTileSprite(int variant)
         {
-            const string key = "ground_tile";
+            string key = $"ground_tile_{variant}";
             if (Cache.TryGetValue(key, out Sprite cached) && cached != null)
             {
                 return cached;
@@ -381,26 +386,75 @@ namespace Roguelite.Prototype
             Texture2D tex = CreatePixelTexture(size, size);
             tex.wrapMode = TextureWrapMode.Repeat;
 
-            Color baseColor = new Color(0.11f, 0.12f, 0.17f, 1f);
-            Color gridColor = new Color(0.15f, 0.17f, 0.23f, 1f);
-            Color speckColor = new Color(0.18f, 0.20f, 0.28f, 1f);
+            Color baseColor = new Color(0.18f, 0.32f, 0.23f, 1f);
+            Color darkColor = new Color(0.16f, 0.29f, 0.22f, 1f);
+            Color lightColor = new Color(0.21f, 0.36f, 0.25f, 1f);
+            Color bladeColor = new Color(0.28f, 0.46f, 0.28f, 1f);
 
+            var random = new System.Random(1234 + variant);
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
                 {
-                    bool isBorder = x == 0 || y == 0 || x == 16 || y == 16;
-                    bool isSpeck = (x == 5 && y == 10) || (x == 23 && y == 6) || (x == 11 && y == 25) || (x == 27 && y == 21);
-
-                    Color c = isBorder ? gridColor : (isSpeck ? speckColor : baseColor);
-                    tex.SetPixel(x, y, c);
+                    int roll = random.Next(100);
+                    tex.SetPixel(x, y, roll < 7 ? darkColor : (roll < 12 ? lightColor : baseColor));
                 }
+            }
+
+            // 모든 장식은 타일 경계 안쪽에만 찍어 이음새가 생기지 않게 한다.
+            DrawGrassTuft(tex, 6, 7, bladeColor);
+            DrawGrassTuft(tex, 22, 21, bladeColor);
+
+            if (variant == 1)
+            {
+                DrawGrassTuft(tex, 18, 6, bladeColor);
+                DrawGrassTuft(tex, 9, 22, bladeColor);
+                DrawGrassTuft(tex, 13, 18, bladeColor);
+            }
+            else if (variant == 2)
+            {
+                DrawFlower(tex, 20, 9, new Color(0.86f, 0.80f, 0.45f, 1f));
+                DrawFlower(tex, 9, 23, new Color(0.72f, 0.70f, 0.86f, 1f));
+            }
+            else if (variant == 3)
+            {
+                DrawPebble(tex, 17, 12);
+                DrawPebble(tex, 8, 24);
             }
 
             tex.Apply();
             Sprite sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), PixelsPerUnit);
             Cache[key] = sprite;
             return sprite;
+        }
+
+        private static void DrawGrassTuft(Texture2D tex, int x, int y, Color color)
+        {
+            tex.SetPixel(x, y, color);
+            tex.SetPixel(x - 1, y + 1, color);
+            tex.SetPixel(x + 2, y, color);
+            tex.SetPixel(x + 2, y + 1, color);
+            tex.SetPixel(x + 3, y + 2, color);
+        }
+
+        private static void DrawFlower(Texture2D tex, int x, int y, Color petalColor)
+        {
+            tex.SetPixel(x - 1, y, petalColor);
+            tex.SetPixel(x + 1, y, petalColor);
+            tex.SetPixel(x, y - 1, petalColor);
+            tex.SetPixel(x, y + 1, petalColor);
+            tex.SetPixel(x, y, new Color(0.80f, 0.55f, 0.25f, 1f));
+        }
+
+        private static void DrawPebble(Texture2D tex, int x, int y)
+        {
+            Color top = new Color(0.45f, 0.48f, 0.44f, 1f);
+            Color shade = new Color(0.30f, 0.33f, 0.31f, 1f);
+            tex.SetPixel(x, y + 1, top);
+            tex.SetPixel(x + 1, y + 1, top);
+            tex.SetPixel(x, y, shade);
+            tex.SetPixel(x + 1, y, shade);
+            tex.SetPixel(x + 2, y, shade);
         }
 
         private static Sprite CreateFromPattern(string[] pattern, Dictionary<char, Color> palette, int ppu)

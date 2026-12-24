@@ -9,6 +9,17 @@ namespace Roguelite.Prototype
         private Transform _groundContainer;
         private Transform _playerTransform;
         private const float TileWorldSize = 2f; // 32px / 16 PPU
+        private const int PatternSize = 4;
+        private const float PatternWorldSize = TileWorldSize * PatternSize;
+
+        // 타일 변형 배치. PatternSize x PatternSize 칸마다 반복된다.
+        private static readonly int[] GroundPattern =
+        {
+            0, 1, 0, 3,
+            2, 0, 0, 1,
+            0, 3, 1, 0,
+            1, 0, 2, 0
+        };
 
         private void Start()
         {
@@ -43,9 +54,9 @@ namespace Roguelite.Prototype
                 return;
             }
 
-            // Snap infinite tiled floor grid to player's tile cell
-            float snapX = Mathf.Floor(_playerTransform.position.x / TileWorldSize) * TileWorldSize;
-            float snapY = Mathf.Floor(_playerTransform.position.y / TileWorldSize) * TileWorldSize;
+            // 플레이어를 따라가되, 패턴 주기 단위로 옮겨야 무늬가 바뀌어 보이지 않는다.
+            float snapX = Mathf.Floor(_playerTransform.position.x / PatternWorldSize) * PatternWorldSize;
+            float snapY = Mathf.Floor(_playerTransform.position.y / PatternWorldSize) * PatternWorldSize;
             _groundContainer.position = new Vector3(snapX, snapY, 1f);
         }
 
@@ -104,11 +115,11 @@ namespace Roguelite.Prototype
         {
             var container = new GameObject("GroundGrid");
             _groundContainer = container.transform;
-            Sprite tileSprite = PixelSpriteFactory.GetGroundTileSprite();
             Material mat = PixelSpriteFactory.UnlitSpriteMaterial;
 
-            const int halfExtentX = 11;
-            const int halfExtentY = 7;
+            // 화면 절반 크기에 패턴 한 주기만큼의 여유를 더한 범위
+            const int halfExtentX = 13;
+            const int halfExtentY = 9;
 
             for (int y = -halfExtentY; y <= halfExtentY; y++)
             {
@@ -119,7 +130,9 @@ namespace Roguelite.Prototype
                     tile.transform.localPosition = new Vector3(x * TileWorldSize, y * TileWorldSize, 0f);
 
                     SpriteRenderer sr = tile.AddComponent<SpriteRenderer>();
-                    sr.sprite = tileSprite;
+                    int column = (x + halfExtentX) % PatternSize;
+                    int row = (y + halfExtentY) % PatternSize;
+                    sr.sprite = PixelSpriteFactory.GetGroundTileSprite(GroundPattern[row * PatternSize + column]);
                     sr.material = mat;
                     sr.sortingOrder = -100;
                 }
